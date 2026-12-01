@@ -825,7 +825,7 @@ class Enemy {
     }
 
     ctx.rotate(this.angle);
-    drawEnemyShape2D(ctx, this.def.shape, this.r, this.color, this.hitFlash > 0);
+    drawEnemyShape2D(ctx, this.def.shape, this.r, this.color, this.hitFlash > 0, this.def);
 
     ctx.restore();
 
