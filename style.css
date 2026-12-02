@@ -560,3 +560,23 @@ html, body {
 
 /* the hangar now has more inside: let it scroll on short screens */
 #hangarScreen .panel { max-height: 96vh; overflow-y: auto; }
+
+/* ---------- shape designer (custom enemy shape) ---------- */
+.designer { margin-top: 12px; padding: 10px; border: 1px dashed var(--enemy, #555); border-radius: 12px; background: rgba(255,255,255,0.02); }
+.designer.hidden { display: none; }
+.designer .section-title { margin-bottom: 8px; }
+.designer-grid { display: flex; gap: 14px; align-items: flex-start; text-align: right; }
+#dBoard {
+  flex: 0 0 auto; width: 300px; height: 300px; border-radius: 10px; touch-action: none; cursor: grab;
+  background: #070b0f; border: 1px solid rgba(255,255,255,0.15);
+}
+.designer-tools { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.d-edit { display: flex; flex-direction: column; gap: 8px; }
+.d-edit.disabled { opacity: 0.35; pointer-events: none; }
+.chip .dot.auto { background: conic-gradient(#ff5b4d, #ffe14d, #3dffc5, #3db5ff, #c23bff, #ff5b4d); }
+#dColors .chip { padding: 3px; border-radius: 50%; }
+#dClear { margin-top: 0; }
+@media (max-width: 640px) {
+  .designer-grid { flex-direction: column; align-items: center; }
+  #dBoard { width: 260px; height: 260px; }
+}

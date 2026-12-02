@@ -695,7 +695,64 @@ function enemyDef(type) {
 }
 
 // model size each shape was built for; other sizes are scaled from it
-const SHAPE_BASE_R = { dart: 0.8, square: 0.95, hex: 1.5, boss: 2.5, wasp: 0.75, tri: 1.0, circle: 1.25 };
+const SHAPE_BASE_R = { dart: 0.8, square: 0.95, hex: 1.5, boss: 2.5, wasp: 0.75, tri: 1.0, circle: 1.25, star: 1.0, diamond: 1.0 };
+
+// flat outline (points in enemy units, +x = front) → a slab lying on the ground plane.
+// 2D (x front, y side) maps to 3D (z front, -x side); mirrored parts flip x.
+function slabGeometry(pts, h, mirror) {
+  const sh = new THREE.Shape();
+  pts.forEach(([x, y], i) => {
+    const px = mirror ? y : -y, pz = x;
+    i ? sh.lineTo(px, pz) : sh.moveTo(px, pz);
+  });
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false });
+  geo.rotateX(Math.PI / 2); // shape y → world z, extrude depth → down
+  geo.translate(0, h / 2, 0);
+  if (mirror) geo.computeVertexNormals();
+  return geo;
+}
+
+// an enemy designed in the builder: every part becomes a block, ball or slab
+function addDesignedParts(body, def, mats) {
+  const r = def.r;
+  const matFor = hex => {
+    const key = hex || 'base';
+    if (!mats[key]) {
+      const c = hex ? parseInt(hex.slice(1), 16) : def.color;
+      mats[key] = metal(c, c, 0.25);
+      mats[key].userData.glow = c;
+      mats[key].userData.gi = 0.25;
+    }
+    return mats[key];
+  };
+  let layer = 0;
+  eachPart({ parts: def.parts, mirror: def.mirror }, (p, mirrored) => {
+    const sz = p.s * r;
+    const h = Math.max(0.25, sz * 0.9);
+    const x3 = (mirrored ? p.y : -p.y) * r, z3 = p.x * r;
+    const y3 = r * 0.9 + layer * 0.03;
+    layer++;
+    const rotY = mirrored ? p.rot : -p.rot;
+    if (p.t === 'circle' || p.t === 'eye') {
+      const ey = p.t === 'eye' ? y3 + r * 0.45 : y3; // eyes sit on top so the body never hides them
+      const m = part(GEO.sphere, p.t === 'eye' ? matFor('#ffffff') : matFor(p.col), sz, p.t === 'eye' ? sz : sz * 0.6, sz, x3, ey, z3);
+      body.add(m);
+      if (p.t === 'eye') {
+        // pupil looks the way the part points
+        const px = x3 + Math.sin(rotY) * sz * 0.55, pz = z3 + Math.cos(rotY) * sz * 0.55;
+        body.add(part(GEO.sphere, metal(0x111111), sz * 0.5, sz * 0.5, sz * 0.5, px, ey + sz * 0.15, pz));
+      }
+      return;
+    }
+    const pts = partOutline(p.t).map(([x, y]) => [x * sz, y * sz]);
+    const m = new THREE.Mesh(slabGeometry(pts, h, mirrored), matFor(p.col));
+    m.position.set(x3, y3, z3);
+    m.rotation.y = rotY;
+    m.castShadow = true;
+    body.add(m);
+  });
+}
+
 
 
 function makeEnemyModel(def) {
@@ -705,7 +762,15 @@ function makeEnemyModel(def) {
   const armor = metal(0x6a3a3e, def.color, 0.3);
   const glow = metal(def.color, def.color, 1.2);
   const parts = { root, armor, glow };
-  const shape = SHAPE_BASE_R[def.shape] ? def.shape : 'dart';
+  if (def.shape === 'custom' && def.parts && def.parts.length) {
+    const mats = {};
+    addDesignedParts(body, def, mats);
+    parts.mats = Object.values(mats);
+    parts.hover = true;
+    root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return parts;
+  }
+  const shape = SHAPE_BASE_R[def.shape] ? def.shape : def.shape === 'custom' ? 'circle' : 'dart';
   body.scale.setScalar(def.r / SHAPE_BASE_R[shape]);
   if (shape === 'dart') {
     // hovering arrowhead drone
@@ -764,6 +829,19 @@ function makeEnemyModel(def) {
     ring.rotation.y = Math.PI / 2;
     body.add(ring);
     body.add(part(GEO.sphere, glow, 0.22, 0.22, 0.22, 0, 1.25, 1.05));
+    parts.hover = true;
+  } else if (shape === 'star') {
+    // spinning-top star with a glowing core
+    const pts = starPoints(5, 1.1, 0.5);
+    body.add(new THREE.Mesh(slabGeometry(pts, 0.7, false), armor));
+    body.children[body.children.length - 1].position.y = 1.0;
+    body.add(part(GEO.sphere, glow, 0.35, 0.35, 0.35, 0, 1.25, 0));
+    parts.hover = true;
+    parts.spin = body.children[body.children.length - 2];
+  } else if (shape === 'diamond') {
+    const gem = part(new THREE.OctahedronGeometry(1), armor, 0.75, 0.9, 1.1, 0, 1.3, 0);
+    body.add(gem);
+    body.add(part(GEO.sphere, glow, 0.2, 0.2, 0.2, 0, 1.3, 0.85));
     parts.hover = true;
   } else { // boss
     const r = makeRobot(0x7a2a38, def.color, 2.4);
@@ -957,8 +1035,11 @@ class Enemy {
       }
     }
     const flash = this.hitFlash > 0;
-    m.armor.emissive.setHex(flash ? 0xffffff : this.def.color);
-    m.armor.emissiveIntensity = flash ? 1 : 0.3;
+    if (m.spin) m.spin.rotation.y += 0.08;
+    for (const mat of m.mats || [m.armor]) {
+      mat.emissive.setHex(flash ? 0xffffff : (mat.userData.glow ?? this.def.color));
+      mat.emissiveIntensity = flash ? 1 : (mat.userData.gi ?? 0.3);
+    }
 
     this.hpBar.visible = this.hp < this.maxHp;
     if (this.hpBar.visible) {
