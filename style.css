@@ -580,3 +580,5 @@ html, body {
   .designer-grid { flex-direction: column; align-items: center; }
   #dBoard { width: 260px; height: 260px; }
 }
+
+#installBtn.hidden { display: none; }
