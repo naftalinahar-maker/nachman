@@ -768,3 +768,17 @@ html, body {
 .overlay.see-through { background: linear-gradient(to bottom, rgba(120, 60, 200, 0) 0%, rgba(120, 60, 200, 0) 30%, rgba(90, 40, 160, 0.75) 62%); }
 .overlay.see-through .panel { background: var(--panel-bg); }
 .overlay.see-through .fun-shapes { display: none; }
+
+/* ---------- boss health bar (3D) ---------- */
+.boss-bar {
+  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%);
+  width: min(440px, 80vw); padding: 6px 12px 10px; text-align: center;
+  background: rgba(40, 10, 70, 0.6); border: 3px solid #fff; border-radius: 16px;
+}
+.boss-bar.hidden { display: none; }
+.boss-name { color: #fff; font-weight: 900; font-size: 15px; margin-bottom: 4px; }
+.boss-bar .bar { height: 14px; }
+.boss-bar .bar-fill { background: linear-gradient(90deg, #ff4d6d, #ffd23f, #7bdc4f); }
+.pvp-desc { margin: -4px 0 8px; }
+/* 2-player battle: the menu overlays stay see-through-free; arena gets full screen */
+.pvp-pick .pvp-robots .chip { font-size: 15px; padding: 6px 14px; }
