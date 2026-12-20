@@ -128,6 +128,7 @@ const GEO = {
   spark: new THREE.BoxGeometry(0.18, 0.18, 0.18),
   ring: new THREE.RingGeometry(0.88, 1, 48),
 };
+const FUN_COLORS = [0xff4d6d, 0xff8a3d, 0xffd23f, 0x7bdc4f, 0x2ec4b6, 0x3da5ff, 0x8f5cff, 0xff5fd2];
 const glowMats = new Map();
 function glowMat(color) {
   if (!glowMats.has(color)) glowMats.set(color, new THREE.MeshBasicMaterial({ color }));
@@ -308,7 +309,7 @@ function makeRobot(bodyColor, glowColor, scale, shape, hat) {
   if (shape === 'block') rig.scale.x *= 1.15;
   root.add(rig);
   const armor = metal(bodyColor);
-  const dark = metal(0x1b232a);
+  const dark = metal(new THREE.Color(bodyColor).lerp(new THREE.Color(0x2b1b3d), 0.55).getHex());
   const glow = metal(glowColor, glowColor, 1.2);
 
   const legs = [];
@@ -402,12 +403,13 @@ class Obstacle {
   constructor(game, x, z, w, d) {
     this.x = x; this.z = z; this.w = w; this.d = d;
     const h = rand(2.5, 4);
-    const m = new THREE.Mesh(GEO.box, metal(0x1b232a));
+    const col = FUN_COLORS[(Math.random() * FUN_COLORS.length) | 0];
+    const m = new THREE.Mesh(GEO.box, new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.1, emissive: col, emissiveIntensity: 0.15 }));
     m.scale.set(w, h, d);
     m.position.set(x + w / 2, h / 2, z + d / 2);
     m.castShadow = m.receiveShadow = true;
     game.scene.add(m);
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(GEO.box), new THREE.LineBasicMaterial({ color: 0x4ff3ff, transparent: true, opacity: 0.45 }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(GEO.box), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
     edge.scale.copy(m.scale);
     edge.position.copy(m.position);
     game.scene.add(edge);
@@ -680,8 +682,12 @@ const ENEMY_DEFS = {
               fireRate: 1.7, bulletSpeed: 16, bulletDmg: 7 },
   splitter: { r: 1.25, hp: 55, speed: 6.6, color: 0x9dff4d, score: 120, contactDmg: 10, behavior: 'charge', shape: 'circle', splits: true },
   mini:     { r: 0.56, hp: 10, speed: 13.4, color: 0x9dff4d, score: 20, contactDmg: 6, behavior: 'charge', shape: 'dart' },
+  crusher:  { r: 2.1, hp: 420, speed: 5.9, color: 0xff8a3d, score: 500, contactDmg: 18, behavior: 'boss', shape: 'hex',
+              fireRate: 0.55, bulletSpeed: 15, bulletDmg: 9, summon: 'scout', isBoss: true },
+  twister:  { r: 2.0, hp: 500, speed: 5, color: 0x00e0ff, score: 650, contactDmg: 16, behavior: 'boss', shape: 'star',
+              fireRate: 0.5, bulletSpeed: 14, bulletDmg: 8, summon: 'wasp', isBoss: true },
   boss:     { r: 2.5, hp: 800, speed: 5.3, color: 0xff2d55, score: 900, contactDmg: 20, behavior: 'boss', shape: 'boss',
-              fireRate: 0.5, bulletSpeed: 16, bulletDmg: 10 },
+              fireRate: 0.5, bulletSpeed: 16, bulletDmg: 10, summon: 'gunner', isBoss: true },
 };
 
 // built-in enemy, or one made in the enemy builder ('c_<id>', stats in 2D pixels → scaled here)
@@ -759,7 +765,7 @@ function makeEnemyModel(def) {
   const root = new THREE.Group();
   const body = new THREE.Group(); // scaled to the enemy's size
   root.add(body);
-  const armor = metal(0x6a3a3e, def.color, 0.3);
+  const armor = metal(new THREE.Color(def.color).lerp(new THREE.Color(0xffffff), 0.45).getHex(), def.color, 0.25);
   const glow = metal(def.color, def.color, 1.2);
   const parts = { root, armor, glow };
   if (def.shape === 'custom' && def.parts && def.parts.length) {
@@ -968,10 +974,29 @@ class Enemy {
       step(d < desired - 2 ? -1 : d > desired + 2 ? 1 : 0, 0.6);
       if (this.bossTimer <= 0) {
         this.bossTimer = rand(1.8, 2.6);
-        this.bossPattern = (this.bossPattern + 1) % 2;
+        this.bossPattern = (this.bossPattern + 1) % 4;
+        // special attack: call helpers
+        if (this.bossPattern === 3) {
+          for (let i = 0; i < 3; i++) {
+            const ang = (TAU / 3) * i;
+            game.enemies.push(new Enemy(game, this.x + Math.cos(ang) * (this.r + 1.5), this.z + Math.sin(ang) * (this.r + 1.5), this.def.summon || 'scout'));
+          }
+          Audio_.powerup();
+        }
       }
       this.fireTimer -= dt;
-      if (this.fireTimer <= 0) {
+      if (this.bossPattern === 2) {
+        // special attack: colorful spiral of bullets
+        this.spin = (this.spin || 0) + dt * 3.2;
+        if (this.fireTimer <= 0) {
+          this.fireTimer = 0.1;
+          this.spinN = (this.spinN || 0) + 1;
+          for (let k = 0; k < 2; k++) game.bullets.push(new Bullet(game, this.x, this.z, this.spin + Math.PI * k, this.def.bulletSpeed * 0.75, this.def.bulletDmg, 'enemy', FUN_COLORS[this.spinN % FUN_COLORS.length], 0.4));
+          if (this.spinN % 4 === 0) Audio_.enemyShoot();
+        }
+      } else if (this.bossPattern === 3) {
+        // resting after calling helpers
+      } else if (this.fireTimer <= 0) {
         if (this.bossPattern === 0) {
           this.fireTimer = this.def.fireRate;
           game.bullets.push(new Bullet(game, this.x, this.z, a, this.def.bulletSpeed, this.def.bulletDmg, 'enemy', 0xff2d55, 0.4));
@@ -1088,22 +1113,45 @@ class Game {
 
   buildScene() {
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05070a);
-    scene.fog = new THREE.Fog(0x05070a, 55, 110);
+    // colorful sky: a soft gradient from pink to blue
+    const sky = document.createElement('canvas');
+    sky.width = 4; sky.height = 256;
+    const sg = sky.getContext('2d');
+    const grad = sg.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#7873f5'); grad.addColorStop(0.55, '#ff6ec4'); grad.addColorStop(1, '#ffd6a5');
+    sg.fillStyle = grad; sg.fillRect(0, 0, 4, 256);
+    const skyTex = new THREE.CanvasTexture(sky);
+    if ('colorSpace' in skyTex) skyTex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = skyTex;
+    scene.fog = new THREE.Fog(0xff9fd5, 70, 130);
 
-    scene.add(new THREE.HemisphereLight(0x9fdfff, 0x202030, 0.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.25);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb07cff, 0.75));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.85);
     sun.position.set(-18, 40, 22);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 30, bottom: -30, near: 1, far: 100 });
     scene.add(sun);
-    const rim = new THREE.PointLight(0x4ff3ff, 0.5, 70);
+    const rim = new THREE.PointLight(0xff5fd2, 0.5, 70);
     rim.position.set(0, 18, 0);
     scene.add(rim);
 
     // floor + grid
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_W, ARENA_D), new THREE.MeshStandardMaterial({ color: 0x0b1116, metalness: 0.3, roughness: 0.8 }));
+    // pastel checkerboard floor with polka dots
+    const fc = document.createElement('canvas');
+    fc.width = 1024; fc.height = 683;
+    const fg = fc.getContext('2d');
+    const tiles = ['#ff8fc7', '#7cc8ff', '#ffd84d', '#8ee67a', '#b98cff', '#ffad66'];
+    const tw = fc.width / 24, th = fc.height / 16;
+    for (let ty = 0; ty < 16; ty++) for (let tx = 0; tx < 24; tx++) {
+      fg.fillStyle = tiles[(tx + ty * 2) % tiles.length];
+      fg.fillRect(tx * tw, ty * th, tw, th);
+      fg.fillStyle = 'rgba(255,255,255,0.7)';
+      fg.beginPath(); fg.arc(tx * tw + tw / 2, ty * th + th / 2, 3.5, 0, TAU); fg.fill();
+    }
+    const floorTex = new THREE.CanvasTexture(fc);
+    if ('colorSpace' in floorTex) floorTex.colorSpace = THREE.SRGBColorSpace;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_W, ARENA_D), new THREE.MeshStandardMaterial({ map: floorTex, metalness: 0, roughness: 0.9 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -1112,18 +1160,58 @@ class Game {
     for (let z = -HALF_D; z <= HALF_D; z += 2.5) pts.push(-HALF_W, 0.01, z, HALF_W, 0.01, z);
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    scene.add(new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0x4ff3ff, transparent: true, opacity: 0.08 })));
+    scene.add(new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })));
 
     // glowing low walls around the arena
-    const wallMat = metal(0x10181e, 0x4ff3ff, 0.35);
     const walls = [
       [0, -HALF_D - 0.5, ARENA_W + 2, 1], [0, HALF_D + 0.5, ARENA_W + 2, 1],
       [-HALF_W - 0.5, 0, 1, ARENA_D], [HALF_W + 0.5, 0, 1, ARENA_D],
     ];
-    for (const [x, z, w, d] of walls) {
+    walls.forEach(([x, z, w, d], i) => {
+      const col = FUN_COLORS[(i * 2) % FUN_COLORS.length];
+      const wallMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.5 });
       const m = part(GEO.box, wallMat, w, 1.2, d, x, 0.6, z);
       m.receiveShadow = true;
       scene.add(m);
+    });
+
+    // lots of big floating shapes around the arena
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? 0.45 : 1, a = (i / 10) * TAU - Math.PI / 2;
+      i ? starShape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : starShape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    const heart = new THREE.Shape();
+    heart.moveTo(0, -0.9);
+    heart.bezierCurveTo(-1.4, 0.1, -0.6, 1.1, 0, 0.4);
+    heart.bezierCurveTo(0.6, 1.1, 1.4, 0.1, 0, -0.9);
+    const extrude = sh => new THREE.ExtrudeGeometry(sh, { depth: 0.4, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 });
+    const shapes = [
+      new THREE.TorusGeometry(0.8, 0.3, 12, 28), new THREE.ConeGeometry(0.8, 1.6, 4), new THREE.OctahedronGeometry(1),
+      new THREE.IcosahedronGeometry(1), new THREE.DodecahedronGeometry(0.9), extrude(starShape), extrude(heart),
+      new THREE.TorusKnotGeometry(0.6, 0.2, 60, 8), new THREE.CylinderGeometry(0.7, 0.7, 0.5, 6), new THREE.SphereGeometry(0.85, 16, 12),
+    ];
+    this.decor = [];
+    for (let i = 0; i < 32; i++) {
+      const col = FUN_COLORS[i % FUN_COLORS.length];
+      const m = new THREE.Mesh(shapes[i % shapes.length], new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.1 }));
+      // ring around the arena, some far and high in the sky
+      const a = (i / 32) * TAU + rand(-0.05, 0.05);
+      const rad = rand(HALF_W + 6, HALF_W + 26);
+      m.position.set(Math.cos(a) * rad, rand(2, 16), Math.sin(a) * rad * 0.8);
+      m.scale.setScalar(rand(1.2, 3.2));
+      m.rotation.set(rand(0, TAU), rand(0, TAU), 0);
+      scene.add(m);
+      this.decor.push({ m, baseY: m.position.y, spin: rand(-1, 1), bob: rand(0, TAU) });
+    }
+  }
+
+  animateDecor(dt) {
+    const t = performance.now() / 1000;
+    for (const d of this.decor || []) {
+      d.m.rotation.y += d.spin * dt;
+      d.m.rotation.x += d.spin * 0.5 * dt;
+      d.m.position.y = d.baseY + Math.sin(t * 1.2 + d.bob) * 0.8;
     }
   }
 
@@ -1196,6 +1284,7 @@ class Game {
     document.getElementById('battleBtn').onclick = () => this.startGame();
     Loadout.buildHangar(k => this.selectRobot(k), c => this.selectColor(c), false);
     document.getElementById('resumeBtn').onclick = () => this.togglePause(false);
+    Progress.mount('3d', p => this.startGame(Math.min(p.level, Campaign.build().length), p.log));
     window.addEventListener('keydown', e => {
       if (this.state === 'builder') { if (e.code === 'Escape') Builder.close(); return; }
       if (isTyping(e)) return;
@@ -1333,7 +1422,10 @@ class Game {
     this.wave++;
     this.levelStartLog = this.upgradeLog.slice();
     document.getElementById('wave').textContent = `${this.wave}/${this.levels.length}`;
-    Campaign.showIntro(this.wave, this.levels.length, this.level.type);
+    Campaign.showIntro(this.wave, this.levels.length, this.level.type, this.level);
+    Music.forLevel(this.level, this.wave);
+    Progress.save('3d', this.wave, this.levelStartLog, this.score);
+    Progress.refresh('3d');
     this.spawnQueue = Campaign.spawnList(this.level);
     this.spawnTimer = 2.2; // let the "new enemy" card show first
     this.waveActive = true;
@@ -1347,6 +1439,9 @@ class Game {
 
   onVictory() {
     this.state = 'victory';
+    Progress.clear('3d');
+    Progress.refresh('3d');
+    Music.play('victory', 1);
     Campaign.hideIntro();
     this.earn(300);
     Audio_.tone(523, 0.18, 'triangle', 0.15, 784);
@@ -1521,6 +1616,7 @@ class Game {
 
   onGameOver() {
     this.state = 'gameover';
+    Music.play('menu', 2);
     Audio_.gameOver();
     burst(this, this.player.x, 1.5, this.player.z, this.player.color, 60, 16, 1);
     this.scene.remove(this.player.model.root);
@@ -1571,6 +1667,7 @@ class Game {
       this.particles = this.prune(this.particles, p => p.life <= 0);
     }
     this.updateCamera(dt);
+    this.animateDecor(dt);
     this.renderer.render(this.scene, this.camera);
   }
 }
