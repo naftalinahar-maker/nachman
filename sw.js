@@ -2,9 +2,9 @@
 // the site opens. After that the game loads from the saved copy (works with
 // no internet), and quietly fetches fresh copies when online so updates
 // show up on the next visit.
-const CACHE = 'rogue-steel-v1';
+const CACHE = 'rogue-steel-v2';
 const FILES = [
-  './', './index.html', './style.css', './loadout.js', './extras.js', './game.js',
+  './', './index.html', './style.css', './loadout.js', './extras.js', './colorful.js', './features.js', './game.js',
   './pwa.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './3d/', './3d/index.html', './3d/game3d.js', './3d/vendor/three.min.js'

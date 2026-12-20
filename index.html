@@ -62,8 +62,9 @@
         <div class="row"><span class="key">Shift</span> דאש התחמקות</div>
         <div class="row"><span class="key">Esc</span> השהיה</div>
       </div>
-      <p class="hint">יש 7 שלבים (ועוד שלב לכל אויב שבניתם), ובכל שלב מגיע אויב חדש. בסוף מחכה הבוס הגדול — תנצחו אותו ותסיימו את המשחק! על כל אויב מקבלים נקודות 💰 שאפשר לקנות בהן עיצוב לרובוט. ואפשר גם לבנות אויבים משלכם.</p>
+      <p class="hint">יש 3 עולמות, ובסוף כל עולם מחכה בוס עם התקפות מיוחדות. בכל שלב מפה אחרת — עם לבה חמה 🔥 וקירות צבעוניים שאפשר לשבור. תנצחו את הבוס הגדול ותסיימו את המשחק! ההתקדמות נשמרת לבד. על כל אויב מקבלים נקודות 💰 שאפשר לקנות בהן עיצוב לרובוט. ואפשר גם לבנות אויבים משלכם.</p>
       <button id="startBtn" class="btn">בחר רובוט</button>
+      <div><button id="pvpBtn" class="btn btn-pvp">👥 שני שחקנים — רובוט נגד רובוט</button></div>
       <div><button id="builderBtnStart" class="link-btn as-button">🛠️ בונה אויבים</button></div>
       <div><button id="installBtn" class="link-btn as-button hidden">📲 התקנה למכשיר (עובד בלי אינטרנט)</button></div>
       <div><a class="link-btn" href="3d/index.html">לגרסת התלת ממד ←</a></div>
@@ -96,6 +97,47 @@
     </div>
   </div>
 
+  <div id="pvpHud" class="hidden">
+    <div id="pvpBar1" class="pvp-bar"><span class="pvp-name">שחקן 1</span><div class="bar"><div class="bar-fill"></div></div><span class="pvp-wins"></span></div>
+    <div id="pvpBar2" class="pvp-bar"><span class="pvp-name">שחקן 2</span><div class="bar"><div class="bar-fill"></div></div><span class="pvp-wins"></span></div>
+    <div id="pvpBanner" class="wave-banner hidden"></div>
+  </div>
+
+  <div id="pvpScreen" class="overlay hidden">
+    <div class="panel wide">
+      <h2>👥 רובוט נגד רובוט</h2>
+      <p class="subtitle">שני שחקנים על אותה מקלדת. מי שמנצח 2 סיבובים — זוכה!</p>
+      <div class="pvp-pickers">
+        <div id="pvpPick1" class="pvp-pick">
+          <h3>שחקן 1</h3>
+          <canvas width="110" height="110"></canvas>
+          <div class="chips pvp-robots"></div>
+          <div class="swatches pvp-colors"></div>
+          <div class="pvp-keys"><span class="key">W A S D</span> תנועה<br><span class="key">F</span> לייזר <span class="key">G</span> טיל <span class="key">H</span> להב<br><span class="key">T</span> גל הלם <span class="key">Q</span> דאש</div>
+        </div>
+        <div id="pvpPick2" class="pvp-pick">
+          <h3>שחקן 2</h3>
+          <canvas width="110" height="110"></canvas>
+          <div class="chips pvp-robots"></div>
+          <div class="swatches pvp-colors"></div>
+          <div class="pvp-keys"><span class="key">חצים</span> תנועה<br><span class="key">/</span> לייזר <span class="key">.</span> טיל <span class="key">,</span> להב<br><span class="key">M</span> גל הלם <span class="key">Shift ימני</span> דאש</div>
+        </div>
+      </div>
+      <button id="pvpGoBtn" class="btn">⚔️ לקרב!</button>
+      <div><button id="pvpBackBtn" class="link-btn as-button">→ חזרה</button></div>
+    </div>
+  </div>
+
+  <div id="pvpOverScreen" class="overlay hidden">
+    <div class="panel">
+      <div class="trophy">🏆</div>
+      <h2 class="win"></h2>
+      <p class="subtitle"></p>
+      <button id="pvpAgainBtn" class="btn">עוד קרב!</button>
+      <div><button id="pvpMenuBtn" class="link-btn as-button">→ לתפריט</button></div>
+    </div>
+  </div>
+
   <div id="pauseScreen" class="overlay hidden">
     <div class="panel">
       <h2>מושהה</h2>
@@ -113,8 +155,10 @@
     </div>
   </div>
 </div>
+<script src="colorful.js" defer></script>
 <script src="loadout.js" defer></script>
 <script src="extras.js" defer></script>
+<script src="features.js" defer></script>
 <script src="game.js" defer></script>
 <script src="pwa.js"></script>
 </body>

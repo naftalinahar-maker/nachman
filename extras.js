@@ -326,6 +326,8 @@ const ENEMY_INFO = {
   spreader: { name: 'מפזר',        desc: 'יורה שלושה כדורים בבת אחת',     shape: 'tri',    color: '#ff5fa2', r: 16 },
   splitter: { name: 'מתפצל',       desc: 'כשמשמידים אותו — הוא מתפצל לשניים!', shape: 'circle', color: '#9dff4d', r: 20 },
   mini:     { name: 'קטנצ׳יק',      desc: 'חצי של מתפצל',                  shape: 'dart',   color: '#9dff4d', r: 9 },
+  crusher:  { name: 'המעיך',       desc: 'בוס עולם 1: מסתער עליך וקורא לעזרה — שימו לב לקו האדום!', shape: 'hex', color: '#ff8a3d', r: 34 },
+  twister:  { name: 'הסחרחרה',     desc: 'בוס עולם 2: יורה ספירלות של כדורים — חפשו את הרווחים!', shape: 'star', color: '#00e0ff', r: 32 },
   boss:     { name: 'הבוס הגדול',  desc: 'הקרב האחרון! תנצחו אותו ותסיימו את המשחק', shape: 'boss', color: '#ff2d55', r: 40 },
 };
 
@@ -337,7 +339,7 @@ function drawEnemyShape2D(ctx, shape, r, color, flash, design) {
     shape = 'circle'; // nothing designed yet
   }
   const TAU2 = Math.PI * 2;
-  ctx.fillStyle = flash ? '#ffffff' : '#1a0f10';
+  ctx.fillStyle = flash ? '#ffffff' : Fun.tint(color, 0.5);
   ctx.strokeStyle = flash ? '#ffffff' : color;
   ctx.lineWidth = 2.5;
   const poly = pts => {
@@ -381,7 +383,7 @@ function drawEnemyShape2D(ctx, shape, r, color, flash, design) {
       ctx.beginPath(); ctx.ellipse(-r * 0.1, s * r * 0.75, r * 0.55, r * 0.3, s * 0.5, 0, TAU2); ctx.fill();
     }
     ctx.restore();
-    ctx.fillStyle = flash ? '#ffffff' : '#1a0f10';
+    ctx.fillStyle = flash ? '#ffffff' : Fun.tint(color, 0.5);
     ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.42, 0, 0, TAU2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = accent; ctx.lineWidth = 2;
     for (const x of [-0.45, -0.1]) { ctx.beginPath(); ctx.moveTo(x * r, -r * 0.4); ctx.lineTo(x * r, r * 0.4); ctx.stroke(); }
@@ -398,10 +400,14 @@ function drawEnemyShape2D(ctx, shape, r, color, flash, design) {
     ctx.fillStyle = accent; ctx.fillRect(0, -4, r * 1.2, 8);
   }
 
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.25, 0, TAU2);
-  ctx.fill();
+  // a big cartoon eye looking at the player
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = flash ? '#fff' : color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(r * 0.12, 0, r * 0.32, 0, TAU2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2b1b3d';
+  ctx.beginPath(); ctx.arc(r * 0.24, 0, r * 0.15, 0, TAU2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(r * 0.28, -r * 0.06, r * 0.05, 0, TAU2); ctx.fill();
 }
 
 // ---------- custom enemies (the builder) ----------
@@ -445,49 +451,64 @@ function clampInt(v, lo, hi) { v = Math.round(Number(v) || lo); return v < lo ? 
 // ---------- levels ----------
 // Every level brings one new enemy. Enemies you built get a level of their own,
 // right before the final boss. Beat the boss and the game is won.
+// Three worlds, each ends with a boss that has special attacks.
+// map = the arena layout in the 2D game (lava, breakable walls...).
+const WORLDS = [
+  { name: 'עולם 1: ארץ הממתקים' },
+  { name: 'עולם 2: הר הלבה' },
+  { name: 'עולם 3: טירת הבוס' },
+];
 const Campaign = {
   BASE: [
-    { type: 'scout',    mix: [['scout', 6]] },
-    { type: 'gunner',   mix: [['scout', 4], ['gunner', 4]] },
-    { type: 'heavy',    mix: [['scout', 4], ['gunner', 3], ['heavy', 2]] },
-    { type: 'wasp',     mix: [['wasp', 6], ['gunner', 3], ['scout', 3]] },
-    { type: 'spreader', mix: [['spreader', 4], ['wasp', 3], ['heavy', 2], ['scout', 3]] },
-    { type: 'splitter', mix: [['splitter', 4], ['spreader', 2], ['gunner', 3], ['wasp', 3]] },
+    { world: 1, map: 'classic', type: 'scout',    mix: [['scout', 6]] },
+    { world: 1, map: 'walls',   type: 'gunner',   mix: [['scout', 4], ['gunner', 4]] },
+    { world: 1, map: 'candy',   type: 'heavy',    mix: [['scout', 4], ['gunner', 3], ['heavy', 2]] },
+    { world: 1, map: 'boss',    type: 'crusher',  mix: [['crusher', 1], ['scout', 3]], boss: true },
+    { world: 2, map: 'lava',    type: 'wasp',     mix: [['wasp', 6], ['gunner', 3], ['scout', 3]] },
+    { world: 2, map: 'maze',    type: 'spreader', mix: [['spreader', 4], ['wasp', 3], ['heavy', 2], ['scout', 3]] },
+    { world: 2, map: 'lava',    type: 'splitter', mix: [['splitter', 4], ['spreader', 2], ['gunner', 3], ['wasp', 3]] },
+    { world: 2, map: 'boss',    type: 'twister',  mix: [['twister', 1], ['wasp', 3], ['gunner', 2]], boss: true },
   ],
-  FINAL: { type: 'boss', mix: [['boss', 1], ['scout', 4], ['gunner', 3], ['wasp', 2]], final: true },
+  FINAL: { world: 3, map: 'final', type: 'boss', mix: [['boss', 1], ['scout', 4], ['gunner', 3], ['wasp', 2]], final: true },
 
   build() {
     const levels = this.BASE.slice();
     for (const c of CustomEnemies.all()) {
       const key = 'c_' + c.id;
-      levels.push({ type: key, mix: [[key, 5], ['scout', 3], ['gunner', 2]] });
+      levels.push({ world: 3, map: 'mixed', type: key, mix: [[key, 5], ['scout', 3], ['gunner', 2]] });
+    }
+    if (!CustomEnemies.all().length) {
+      levels.push({ world: 3, map: 'mixed', type: 'heavy', allStars: true, mix: [['heavy', 2], ['spreader', 2], ['splitter', 2], ['wasp', 3], ['gunner', 2]] });
     }
     levels.push(this.FINAL);
     return levels;
   },
+  BOSSES: ['boss', 'crusher', 'twister'],
 
   // shuffled list of enemy keys to spawn for one level
   spawnList(level) {
     const list = [];
     for (const [type, n] of level.mix) for (let i = 0; i < n; i++) list.push(type);
-    const boss = list.indexOf('boss');
+    const boss = list.findIndex(t => this.BOSSES.includes(t));
+    const bossType = boss >= 0 ? list[boss] : null;
     if (boss >= 0) list.splice(boss, 1);
     for (let i = list.length - 1; i > 0; i--) {
       const j = (Math.random() * (i + 1)) | 0;
       [list[i], list[j]] = [list[j], list[i]];
     }
-    if (boss >= 0) list.splice(2, 0, 'boss'); // the boss walks in early, its helpers keep coming
+    if (bossType) list.splice(Math.min(2, list.length), 0, bossType); // the boss walks in early, its helpers keep coming
     return list;
   },
 
   info(type) { return ENEMY_INFO[type] || CustomEnemies.info(type) || ENEMY_INFO.scout; },
 
   // big card in the middle of the screen: "level 3 of 7 — new enemy: ..."
-  showIntro(levelNum, total, type) {
+  showIntro(levelNum, total, type, level) {
     const info = this.info(type);
     const el = document.getElementById('levelIntro');
-    el.querySelector('.li-level').textContent = levelNum === total ? `שלב ${levelNum} מתוך ${total} — השלב האחרון!` : `שלב ${levelNum} מתוך ${total}`;
-    el.querySelector('.li-new').textContent = info.custom ? 'האויב שלך מגיע!' : type === 'boss' ? 'בוס!' : 'אויב חדש!';
+    const world = level && WORLDS[(level.world || 1) - 1];
+    el.querySelector('.li-level').textContent = (world ? world.name + ' · ' : '') + (levelNum === total ? `שלב ${levelNum} מתוך ${total} — השלב האחרון!` : `שלב ${levelNum} מתוך ${total}`);
+    el.querySelector('.li-new').textContent = info.custom ? 'האויב שלך מגיע!' : level && level.allStars ? 'כל האויבים ביחד!' : this.BOSSES.includes(type) ? 'בוס!' : 'אויב חדש!';
     el.querySelector('.li-name').textContent = info.name;
     el.querySelector('.li-desc').textContent = info.desc;
     const cv = el.querySelector('canvas');
