@@ -159,12 +159,19 @@ const Music = {
 // ---------- daily gift ----------
 const Daily = {
   KEY: 'rs_daily',
-  today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
-  yesterday() { const d = new Date(Date.now() - 864e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
+  // Shabbat is respected: no gift on Saturday, and skipping it never breaks the streak
+  key(d) { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; },
+  today() { return this.key(new Date()); },
+  daysAgo(n) { return this.key(new Date(Date.now() - n * 864e5)); },
+  isShabbat() { return new Date().getDay() === 6; },
   state() { const s = safeGet(this.KEY, {}); return s && typeof s === 'object' ? s : {}; },
-  available() { return this.state().last !== this.today(); },
-  // streak 1..7: day 1 = 30 points, then +20 per day in a row
-  nextStreak() { const s = this.state(); return s.last === this.yesterday() ? Math.min(7, (s.streak || 0) + 1) : 1; },
+  available() { return !this.isShabbat() && this.state().last !== this.today(); },
+  // streak 1..7: day 1 = 30 points, then +20 per day in a row (on Sunday, Friday counts as "yesterday")
+  nextStreak() {
+    const s = this.state();
+    const prev = new Date().getDay() === 0 ? [this.daysAgo(1), this.daysAgo(2)] : [this.daysAgo(1)];
+    return prev.includes(s.last) ? Math.min(7, (s.streak || 0) + 1) : 1;
+  },
   amount(streak) { return 30 + (streak - 1) * 20; },
 
   show() {
@@ -235,7 +242,7 @@ const Progress = {
       <p class="subtitle">נקודות 💰 לקנות צבעים, כובעים ושובלים בהאנגר</p>
       <div class="daily-days"></div>
       <button id="dailyBtn" class="btn">לקחת את הפרס!</button>
-      <p class="hint small">חוזרים כל יום — הפרס גדל בכל יום ברצף</p>
+      <p class="hint small">חוזרים כל יום — הפרס גדל בכל יום ברצף. בשבת אין פרס, והרצף לא נשבר 🕯️</p>
     </div>
   </div>`);
   const start = document.getElementById('startBtn');

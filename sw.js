@@ -2,12 +2,11 @@
 // the site opens. After that the game loads from the saved copy (works with
 // no internet), and quietly fetches fresh copies when online so updates
 // show up on the next visit.
-const CACHE = 'rogue-steel-v2';
+const CACHE = 'rogue-steel-v3';
 const FILES = [
-  './', './index.html', './style.css', './loadout.js', './extras.js', './colorful.js', './features.js', './game.js',
-  './pwa.js', './manifest.webmanifest',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
-  './3d/', './3d/index.html', './3d/game3d.js', './3d/vendor/three.min.js'
+  './', './index.html', './style.css', './colorful.js', './loadout.js', './extras.js', './features.js',
+  './game3d.js', './vendor/three.min.js', './pwa.js', './manifest.webmanifest',
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './3d/index.html'
 ];
 
 self.addEventListener('install', (e) => {
@@ -39,7 +38,7 @@ self.addEventListener('fetch', (e) => {
       const res = await fresh;
       if (res) return res;
       if (req.mode === 'navigate') {
-        const page = await cache.match(new URL(req.url).pathname.includes('/3d/') ? './3d/index.html' : './index.html');
+        const page = await cache.match('./index.html');
         if (page) return page;
       }
       return new Response('', { status: 504, statusText: 'Offline' });
